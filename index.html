@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Drawing Silat - Multi Gelanggang (Sort Kelas & Pool)</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.3.0/exceljs.min.js"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; color: #333; margin: 0; padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: #fff; padding: 25px; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1, h2, h3 { text-align: center; color: #b71c1c; margin-bottom: 20px; }
+        
+        .admin-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px; margin-bottom: 30px; }
+        .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.03); }
+        .card-kelas { border-top: 5px solid #ef6c00; background: #fff8f1; }
+        .card-peserta { border-top: 5px solid #1976d2; background: #f1f8ff; }
+        
+        .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+        input, select, button { padding: 10px; font-size: 14px; border: 1px solid #ccc; border-radius: 6px; }
+        input { flex: 1; }
+        
+        button { background-color: #b71c1c; color: white; border: none; cursor: pointer; font-weight: bold; transition: 0.2s; }
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        
+        .btn-outline { background: white; color: #333; border: 1px solid #ccc; }
+        .btn-kelas { background-color: #ef6c00; }
+        .btn-peserta { background-color: #1976d2; }
+        .btn-kocok { background-color: #1b5e20; width: 100%; padding: 18px; font-size: 18px; margin-top: 10px; border-radius: 10px; }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; background: white; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 8px; text-align: center; }
+        th { background-color: #f8f9fa; color: #333; }
+        
+        #hasil-pengocokan { margin-top: 30px; display: none; border-top: 3px solid #333; padding-top: 20px; }
+        .bracket-container { display: flex; gap: 30px; overflow-x: auto; padding: 20px; background: #fafafa; border: 1px solid #ddd; border-radius: 8px; }
+        .bracket-column { display: flex; flex-direction: column; justify-content: space-around; min-width: 250px; gap: 15px; }
+        .match-card { background: white; border: 1px solid #444; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
+        .partai-header { background: #444; color: #fff; font-size: 10px; padding: 4px; font-weight: bold; text-align: center; }
+        .slot { padding: 10px; border-bottom: 1px solid #eee; display: flex; flex-direction: column; align-items: flex-start; }
+        .slot.merah { border-left: 6px solid #d32f2f; }
+        .slot.biru { border-left: 6px solid #1976d2; }
+        .p-name { font-weight: bold; font-size: 14px; }
+        .p-cont { font-size: 11px; color: #666; }
+        .kategori-label { background: #333; color: white; padding: 12px; margin-top: 40px; font-weight: bold; text-align: center; border-radius: 5px; }
+        
+        .pengaturan-bagan { background: #e8f5e9; padding: 15px; border-radius: 8px; border: 2px dashed #4caf50; display: flex; flex-direction: column; gap: 10px; }
+        .setting-box { display: flex; align-items: center; gap: 10px; width: 100%; }
+        .setting-box label { font-weight: bold; width: 220px; color: #2e7d32; }
+
+        @media print {
+            .no-print { display: none !important; }
+            .container { box-shadow: none; width: 100%; max-width: 100%; padding: 0; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1 class="no-print">Sistem Drawing & Penjadwalan Gelanggang</h1>
+
+    <div class="admin-grid no-print">
+        <div class="card card-kelas">
+            <h3>⚖️ Konfigurasi Kelas</h3>
+            <input type="file" id="inputExcelKelas" accept=".xlsx, .xls" style="font-size: 12px; width: 100%;">
+            <div class="form-row">
+                <button onclick="importKelasExcel()" class="btn-kelas" style="flex: 1;">📥 Import Kelas</button>
+            </div>
+            <table id="tabelKelas">
+                <thead><tr><th>Nama</th><th>Rentang</th><th>Aksi</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <div class="card card-peserta">
+            <h3>👥 Data Peserta (<span id="total-peserta">0</span>)</h3>
+            <div class="form-row">
+                <input type="file" id="inputExcelPeserta" accept=".xlsx, .xls, .csv" style="flex: 2;">
+                <button onclick="importPesertaExcel()" class="btn-peserta" style="flex: 1;">📥 Import Peserta</button>
+                <button onclick="kosongkanPeserta()" class="btn-outline" style="color: red;">🗑️ Hapus</button>
+            </div>
+            <div style="max-height: 250px; overflow-y: auto; margin-top: 15px; border: 1px solid #ddd;">
+                <table id="tabelPeserta">
+                    <thead><tr><th>Nama</th><th>L/P</th><th>Kontingen</th><th>Kelas</th><th>Aksi</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="pengaturan-bagan no-print">
+        <div class="setting-box">
+            <label>🏟️ Jumlah Gelanggang:</label>
+            <select id="jumlahGelanggang" style="flex: 1; border: 2px solid #1976d2; font-weight: bold;">
+                <option value="1">1 Gelanggang</option>
+                <option value="2">2 Gelanggang (Matras A & B)</option>
+                <option value="3">3 Gelanggang (Matras A, B, C)</option>
+                <option value="4">4 Gelanggang (Matras A, B, C, D)</option>
+            </select>
+        </div>
+        <div class="setting-box">
+            <label>📊 Batas Maksimal Bagan:</label>
+            <select id="limitPool" style="flex: 1;">
+                <option value="0">Tanpa Batas (Satu Bagan Penuh)</option>
+                <option value="16">Batas 1/8 Final (Maks 16)</option>
+                <option value="8">Batas 1/4 Final (Maks 8)</option>
+                <option value="4">Batas Semi-Final (Maks 4)</option>
+            </select>
+        </div>
+        <div class="setting-box">
+            <label>🔄 Urutan Pertandingan:</label>
+            <select id="urutanPartai" style="flex: 1; border: 2px solid #e65100; font-weight: bold;">
+                <option value="kelas">Berdasarkan Kelas Dulu (Selesaikan Kelas A-Z. Jeda otomatis muncul)</option>
+                <option value="babak">Berdasarkan Babak Dulu (Penyisihan semua Kelas -> Lalu Semi-Final)</option>
+            </select>
+        </div>
+    </div>
+
+    <button onclick="kocokPertandingan()" class="btn-kocok no-print">🏆 GENERATE DRAWING & DISTRIBUSI JADWAL</button>
+
+    <div id="hasil-pengocokan">
+        <div class="form-row no-print" style="justify-content: center; margin-bottom: 20px;">
+            <button onclick="window.print()" class="btn-peserta" style="padding: 10px 30px;">🖨️ Cetak Bagan (PDF)</button>
+            <button onclick="exportJadwalExcel()" class="btn-kelas" style="padding: 10px 30px;">📥 Download Jadwal Excel (Terpisah per Matras)</button>
+        </div>
+        <div id="bracketList"></div>
+    </div>
+</div>
+
+<script>
+    let daftarKelas = [];
+    let daftarPeserta = [];
+    let allMatchesGlobal = [];
+    let arrayWOs = [];
+
+    window.onload = function() {
+        const stored = localStorage.getItem('master_kelas_silat');
+        if (stored) { daftarKelas = JSON.parse(stored); renderKelas(); }
+    };
+
+    function renderKelas() {
+        const tbody = document.querySelector('#tabelKelas tbody'); tbody.innerHTML = '';
+        daftarKelas.sort((a,b) => a.min - b.min).forEach((k, i) => {
+            tbody.innerHTML += `<tr><td><b>${k.nama}</b></td><td>${k.min}-${k.max}</td><td><button onclick="hapusKelas(${i})" style="color:red; background:none; border:none; cursor:pointer;">[x]</button></td></tr>`;
+        });
+        localStorage.setItem('master_kelas_silat', JSON.stringify(daftarKelas));
+    }
+
+    function importKelasExcel() {
+        const file = document.getElementById('inputExcelKelas').files[0];
+        if (!file) return alert("Pilih file!");
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const json = XLSX.utils.sheet_to_json(XLSX.read(new Uint8Array(e.target.result), {type: 'array'}).Sheets[XLSX.read(new Uint8Array(e.target.result), {type: 'array'}).SheetNames[0]]);
+            daftarKelas = json.map(row => ({
+                nama: row["Nama Kelas"] || row["nama"], 
+                min: parseFloat(row["Min"] || row["min"]), 
+                max: parseFloat(row["Max"] || row["max"])
+            }));
+            renderKelas();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function renderPeserta() {
+        const tbody = document.querySelector('#tabelPeserta tbody'); tbody.innerHTML = '';
+        document.getElementById('total-peserta').innerText = daftarPeserta.length;
+        daftarPeserta.forEach((p, i) => {
+            let k = daftarKelas.find(x => p.berat >= x.min && p.berat <= x.max);
+            tbody.innerHTML += `<tr><td>${p.nama}</td><td>${p.jk === 'Putra' ? 'PA' : 'PI'}</td><td>${p.kontingen}</td><td>${k?k.nama:'?'}</td><td><button onclick="hapusPeserta(${i})" style="color:red; background:none; border:none; cursor:pointer;">[x]</button></td></tr>`;
+        });
+    }
+
+    function importPesertaExcel() {
+        const file = document.getElementById('inputExcelPeserta').files[0];
+        if (!file) return alert("Pilih file!");
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const json = XLSX.utils.sheet_to_json(XLSX.read(new Uint8Array(e.target.result), {type: 'array'}).Sheets[XLSX.read(new Uint8Array(e.target.result), {type: 'array'}).SheetNames[0]]);
+            daftarPeserta = json.map(row => ({
+                nama: row["Nama"], jk: (row["Jenis Kelamin"] || "").toLowerCase().includes('p') ? 'Putri' : 'Putra', berat: parseFloat(row["Berat"]), kontingen: row["Kontingen"] || "Independen"
+            }));
+            renderPeserta();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function kosongkanPeserta() { if(confirm("Hapus?")) { daftarPeserta = []; renderPeserta(); } }
+    function hapusKelas(i) { daftarKelas.splice(i, 1); renderKelas(); }
+    function hapusPeserta(i) { daftarPeserta.splice(i, 1); renderPeserta(); }
+
+    function getSeedOrder(size) {
+        if (size <= 1) return [0];
+        let half = getSeedOrder(size / 2); let res = [];
+        for (let i = 0; i < half.length; i++) { res.push(half[i]); res.push(size - 1 - half[i]); }
+        return res;
+    }
+
+    function generateBracket(data, title, globalCollector) {
+        let n = data.length; let p = 1; while (p < n) p *= 2;
+        data.sort((a,b) => a.kontingen.localeCompare(b.kontingen));
+        let slots = new Array(p).fill(null);
+        let seeds = getSeedOrder(p);
+        for(let i=0; i<n; i++) slots[seeds[i]] = {nama: data[i].nama, kontingen: data[i].kontingen, isBye: false};
+        for(let i=0; i<p; i++) if(!slots[i]) slots[i] = {nama: "BYE", isBye: true};
+
+        let rounds = []; let current = slots;
+        const babakNames = { 2: "FINAL", 4: "SEMI-FINAL", 8: "1/4", 16: "1/8", 32: "1/16", 64: "1/32" };
+        
+        while(current.length > 1) {
+            let next = []; let matches = [];
+            let bName = babakNames[current.length] || "PENYISIHAN";
+            for(let i=0; i<current.length; i+=2) {
+                let p1 = current[i]; let p2 = current[i+1];
+                let isReal = !p1.isBye && !p2.isBye;
+                let mObj = { p1, p2, isReal, matchNo: null, babak: bName, kategori: title };
+                matches.push(mObj);
+                if (isReal) globalCollector.push(mObj);
+                if(!p1.isBye && p2.isBye) next.push(p1);
+                else if(p1.isBye && !p2.isBye) next.push(p2);
+                else if(p1.isBye && p2.isBye) next.push({nama:"BYE", isBye: true});
+                else next.push({ isWinnerOf: mObj, kontingen: "TBD", isBye: false });
+            }
+            rounds.push({ babakName: bName, matches }); current = next;
+        }
+        return rounds;
+    }
+
+    function kocokPertandingan() {
+        if (daftarPeserta.length < 2) return alert("Minimal 2 peserta!");
+        const resDiv = document.getElementById('bracketList');
+        const jmlGel = parseInt(document.getElementById('jumlahGelanggang').value);
+        const limit = parseInt(document.getElementById('limitPool').value);
+        const urutanMode = document.getElementById('urutanPartai').value;
+        
+        document.getElementById('hasil-pengocokan').style.display = 'block';
+        resDiv.innerHTML = ''; allMatchesGlobal = []; arrayWOs = [];
+        let bracketsData = [];
+
+        const kelompok = {};
+        daftarPeserta.forEach(p => {
+            let k = daftarKelas.find(x => p.berat >= x.min && p.berat <= x.max);
+            let kName = k ? k.nama : "Luar Kelas";
+            let key = `Tanding ${p.jk === 'Putra' ? 'PA' : 'PI'} - ${kName}`;
+            if (!kelompok[key]) kelompok[key] = []; kelompok[key].push(p);
+        });
+
+        // 1. GENERATE BAGAN
+        let sortedKeys = Object.keys(kelompok).sort((a, b) => {
+            let isBebasA = a.toLowerCase().includes('bebas');
+            let isBebasB = b.toLowerCase().includes('bebas');
+            if (isBebasA && !isBebasB) return 1;
+            if (!isBebasA && isBebasB) return -1;
+            return a.localeCompare(b);
+        });
+
+        sortedKeys.forEach(key => {
+            let ps = kelompok[key];
+            let pools = (limit > 0 && ps.length > limit) ? Array.from({length: Math.ceil(ps.length/limit)}, (_, i) => ps.slice(i*limit, (i+1)*limit)) : [ps];
+            
+            pools.forEach((pData, idx) => {
+                let poolTitle = pools.length > 1 ? `${key} (POOL ${String.fromCharCode(65+idx)})` : key;
+                if (pData.length < 2) {
+                    arrayWOs.push({ kategori: poolTitle, merah: pData[0].nama, kontMerah: pData[0].kontingen });
+                    return;
+                }
+                let rounds = generateBracket(pData, poolTitle, allMatchesGlobal);
+                bracketsData.push({ title: poolTitle, rounds });
+            });
+        });
+
+        // 2. PEMBAGIAN GELANGGANG MENGGUNAKAN "KELAS UTAMA" (AGAR POOL A & B TETAP 1 GELANGGANG)
+        let baseCategories = [...new Set(allMatchesGlobal.map(m => m.kategori.split(' (POOL')[0]))];
+        baseCategories.sort((a, b) => {
+            let isBebasA = a.toLowerCase().includes('bebas');
+            let isBebasB = b.toLowerCase().includes('bebas');
+            if (isBebasA && !isBebasB) return 1;
+            if (!isBebasA && isBebasB) return -1;
+            return a.localeCompare(b);
+        });
+
+        let categoryToGelanggang = {};
+        baseCategories.forEach((baseCat, index) => {
+            categoryToGelanggang[baseCat] = (index % jmlGel) + 1;
+        });
+
+        // 3. PENGURUTAN JADWAL (MENGGUNAKAN SETTING DROPDOWN)
+        const orderBabak = { "PENYISIHAN": 1, "1/32": 2, "1/16": 3, "1/8": 4, "1/4": 5, "SEMI-FINAL": 6, "FINAL": 7 };
+        
+        allMatchesGlobal.sort((a, b) => {
+            let isBebasA = a.kategori.toLowerCase().includes('bebas');
+            let isBebasB = b.kategori.toLowerCase().includes('bebas');
+            let baseCatA = a.kategori.split(' (POOL')[0];
+            let baseCatB = b.kategori.split(' (POOL')[0];
+
+            if (urutanMode === 'babak') {
+                // Rotasi Semua Kelas Berdasarkan Babaknya dulu
+                if (orderBabak[a.babak] !== orderBabak[b.babak]) return orderBabak[a.babak] - orderBabak[b.babak];
+                if (isBebasA && !isBebasB) return 1;
+                if (!isBebasA && isBebasB) return -1;
+                return a.kategori.localeCompare(b.kategori);
+            } else {
+                // Berdasarkan Kelas (Kelas A diselesaikan utuh, lalu Pool, baru Babak)
+                if (isBebasA && !isBebasB) return 1;
+                if (!isBebasA && isBebasB) return -1;
+                
+                if (baseCatA !== baseCatB) return baseCatA.localeCompare(baseCatB); // Urut Kelas A-Z
+                if (a.kategori !== b.kategori) return a.kategori.localeCompare(b.kategori); // Urut Pool A-Z
+                return orderBabak[a.babak] - orderBabak[b.babak]; // Urut Penyisihan -> Final
+            }
+        });
+
+        // 4. PENETAPAN NOMOR PARTAI PER GELANGGANG
+        let counterPartai = {1: 1, 2: 1, 3: 1, 4: 1, 5: 1};
+        allMatchesGlobal.forEach(m => {
+            let baseCat = m.kategori.split(' (POOL')[0];
+            m.gelanggang = categoryToGelanggang[baseCat];
+            m.matchNo = counterPartai[m.gelanggang]++;
+            m.partaiKe = m.matchNo; 
+        });
+
+        // TAMPILKAN BAGAN DI HTML
+        bracketsData.forEach(b => {
+            resDiv.innerHTML += `<div class="kategori-label">${b.title}</div><div class="bracket-container">`;
+            b.rounds.forEach(r => {
+                let col = `<div class="bracket-column"><div style="font-weight:bold; color:#1976d2; margin-bottom:10px; text-align:center;">${r.babakName}</div>`;
+                r.matches.forEach(m => {
+                    let p1N = m.p1.isBye ? "BYE" : (m.p1.isWinnerOf ? `Pmn P.${m.p1.isWinnerOf.matchNo} (G.${m.p1.isWinnerOf.gelanggang})` : m.p1.nama);
+                    let p2N = m.p2.isBye ? "BYE" : (m.p2.isWinnerOf ? `Pmn P.${m.p2.isWinnerOf.matchNo} (G.${m.p2.isWinnerOf.gelanggang})` : m.p2.nama);
+                    col += `<div class="match-card">
+                        <div class="partai-header">${m.isReal ? `G.${m.gelanggang} - PARTAI ${m.matchNo}` : 'BYE'}</div>
+                        <div class="slot merah"><div class="p-name">${p1N}</div><div class="p-cont">${m.p1.kontingen||''}</div></div>
+                        <div class="slot biru"><div class="p-name">${p2N}</div><div class="p-cont">${m.p2.kontingen||''}</div></div>
+                    </div>`;
+                });
+                col += `</div>`; b.rounds.length > 0 ? resDiv.lastChild.innerHTML += col : null;
+            });
+            resDiv.innerHTML += `</div>`;
+        });
+
+        document.getElementById('hasil-pengocokan').scrollIntoView({behavior:'smooth'});
+    }
+
+    async function exportJadwalExcel() {
+        const wb = new ExcelJS.Workbook();
+        const jmlGel = parseInt(document.getElementById('jumlahGelanggang').value);
+
+        for (let g = 1; g <= jmlGel; g++) {
+            const ws = wb.addWorksheet(`Gelanggang ${g}`);
+            ws.columns = [
+                {header:'Partai', key:'partai', width:8}, {header:'Babak', key:'babak', width:12},
+                {header:'Kategori', key:'kategori', width:28}, {header:'SUDUT MERAH', key:'merah', width:35}, {header:'SUDUT BIRU', key:'biru', width:35}
+            ];
+
+            let matchesG = allMatchesGlobal.filter(m => m.gelanggang === g);
+            let rowData = [];
+            matchesG.forEach((m, idx) => {
+                // Deteksi dan Sisipkan Baris Jeda (Khusus jika urutan mepet)
+                let p1Src = m.p1.isWinnerOf ? m.p1.isWinnerOf.matchNo : -1;
+                let p2Src = m.p2.isWinnerOf ? m.p2.isWinnerOf.matchNo : -1;
+                
+                // Jika atlet harus main lagi dengan jarak kurang dari 5 partai
+                if ((p1Src > 0 && m.partaiKe - p1Src < 5) || (p2Src > 0 && m.partaiKe - p2Src < 5)) {
+                    if (rowData.length === 0 || !rowData[rowData.length - 1].isJeda) {
+                        rowData.push({ partai: '-', babak: 'JEDA', kategori: '--- JEDA ISTIRAHAT ATLET ---', merah: 'Persiapan / Istirahat Minimal 5 Partai', biru: 'Persiapan / Istirahat Minimal 5 Partai', isJeda: true });
+                    }
+                }
+
+                rowData.push({
+                    partai: m.matchNo, babak: m.babak, kategori: m.kategori,
+                    merah: `${m.p1.isWinnerOf ? 'Pmn Partai '+m.p1.isWinnerOf.matchNo : m.p1.nama}\n(${m.p1.kontingen||'TBD'})`,
+                    biru: `${m.p2.isWinnerOf ? 'Pmn Partai '+m.p2.isWinnerOf.matchNo : m.p2.nama}\n(${m.p2.kontingen||'TBD'})`
+                });
+            });
+
+            rowData.forEach(d => ws.addRow(d));
+            ws.eachRow((row, n) => {
+                row.eachCell((cell, c) => {
+                    cell.border = {top:{style:'thin'}, left:{style:'thin'}, bottom:{style:'thin'}, right:{style:'thin'}};
+                    cell.alignment = {vertical:'middle', horizontal:'center', wrapText:true};
+                    if(n===1) {
+                        cell.font={bold:true, color:{argb:'FFFFFFFF'}};
+                        cell.fill={type:'pattern', pattern:'solid', fgColor:{argb: c===4?'FFD32F2F':c===5?'FF1976D2':'FF424242'}};
+                    } else {
+                        cell.font = {size: 9};
+                        if (row.getCell(2).value === 'JEDA') {
+                            cell.fill={type:'pattern', pattern:'solid', fgColor:{argb:'FFFFE082'}};
+                            cell.font={bold: true, color:{argb:'FFB71C1C'}, size: 9};
+                        }
+                    }
+                });
+                row.height = n===1 ? 25 : 35;
+            });
+        }
+        
+        const buf = await wb.xlsx.writeBuffer();
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([buf])); a.download = 'Jadwal_Silat_Multi_Gelanggang.xlsx'; a.click();
+    }
+</script>
+
+</body>
+</html>
